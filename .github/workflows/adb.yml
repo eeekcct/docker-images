@@ -1,0 +1,35 @@
+name: ADB image
+
+on:
+  pull_request:
+    paths:
+      - 'adb/**'
+      - '.github/workflows/adb.yml'
+      - '.github/workflows/_adb-build.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'adb/**'
+      - '.github/workflows/adb.yml'
+      - '.github/workflows/_adb-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/_adb-build.yml
+
+  publish:
+    if: github.repository == 'eeekcct/docker-images' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: publish-adb
+      cancel-in-progress: false
+    uses: ./.github/workflows/_adb-build.yml
+    with:
+      publish: true

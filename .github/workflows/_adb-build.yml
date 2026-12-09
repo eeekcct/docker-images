@@ -1,0 +1,44 @@
+name: Build and test ADB
+
+on:
+  workflow_call:
+    inputs:
+      publish:
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    env:
+      IMAGE: ghcr.io/eeekcct/adb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build ARM64 image
+        run: docker build --platform linux/arm64 -t "$IMAGE:sha-$GITHUB_SHA" adb
+      - name: Test ADB server
+        shell: bash
+        run: |
+          tag="$IMAGE:sha-$GITHUB_SHA"
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$tag")" = linux/arm64
+
+          docker run --detach --name adb-smoke "$tag"
+          trap 'docker logs adb-smoke; docker rm -f adb-smoke >/dev/null' EXIT
+          timeout 15s bash -c 'until docker exec adb-smoke bash -c "true </dev/tcp/127.0.0.1/5037" 2>/dev/null; do sleep 1; done'
+          docker exec adb-smoke adb -H 127.0.0.1 -P 5037 devices | grep -Fx 'List of devices attached'
+      - name: Log in to GHCR
+        if: inputs.publish
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Publish the tested image
+        if: inputs.publish
+        run: |
+          docker push "$IMAGE:sha-$GITHUB_SHA"
+          docker tag "$IMAGE:sha-$GITHUB_SHA" "$IMAGE:latest"
+          docker push "$IMAGE:latest"
