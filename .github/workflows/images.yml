@@ -21,7 +21,7 @@ jobs:
       packages: write
     concurrency:
       group: publish-images
-      cancel-in-progress: false
+      queue: max
     uses: ./.github/workflows/_build-images.yml
     with:
       publish: true

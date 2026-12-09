@@ -20,13 +20,13 @@ directory.
 ## Adding an image
 
 1. Put the Dockerfile in a top-level directory named after the GHCR image.
-2. Add one entry to the matrix in [the shared build workflow](.github/workflows/_build-images.yml).
-   Use the directory name for `image`.
+2. Add one entry to [images.json](images.json), using the directory name for `image`.
 3. To enable a smoke test, set `smoke_test` to a shell script path relative to
    the repository root, for example `example/smoke-test.sh`. The script takes
    the built image tag as its first argument and runs on both platforms.
    It must pass before publishing.
 
-Pull requests build every registered image on native Linux AMD64 and ARM64
-runners. A push to `main` builds both architectures and publishes a shared
-tag to GHCR.
+Pull requests build images whose directories or configured smoke tests changed.
+A push to `main` publishes the changed images to GHCR. Each selected image is
+built on native Linux AMD64 and ARM64 runners. Changes to the shared CI or
+`images.json` rebuild all images, as does a manual run on `main`.
