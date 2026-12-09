@@ -16,3 +16,15 @@ can use `adb -H 127.0.0.1 -P 5037 devices`. The server listens on loopback.
 Enable USB debugging and approve the key on the Android device. To reuse that
 approval across Pod replacements, persist the server's `/root/.android`
 directory.
+
+## Adding an image
+
+1. Create a top-level directory named after the GHCR image. Put its Dockerfile
+   and a `smoke-test.sh` script in that directory. The script receives the
+   locally built image tag as its first argument.
+2. Add one entry to the matrix in [the shared build workflow](.github/workflows/_build-images.yml).
+   Use the directory name for `image` and choose the target `platform` and
+   matching GitHub-hosted `runner`.
+
+Pull requests build and test every registered image. A push to `main` builds
+and tests them again and publishes each tested image to GHCR.

@@ -1,4 +1,4 @@
-name: Build and test ADB
+name: Build and test container images
 
 on:
   workflow_call:
@@ -9,26 +9,32 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04-arm
+    name: ${{ matrix.image }} (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: adb
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     env:
-      IMAGE: ghcr.io/eeekcct/adb
+      IMAGE: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
+      IMAGE_CONTEXT: ${{ matrix.image }}
+      PLATFORM: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build ARM64 image
-        run: docker build --platform linux/arm64 -t "$IMAGE:sha-$GITHUB_SHA" adb
-      - name: Test ADB server
+      - name: Build image
+        run: docker build --platform "$PLATFORM" --tag "$IMAGE:sha-$GITHUB_SHA" "$IMAGE_CONTEXT"
+      - name: Smoke-test image
         shell: bash
         run: |
           tag="$IMAGE:sha-$GITHUB_SHA"
-          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$tag")" = linux/arm64
-
-          docker run --detach --name adb-smoke "$tag"
-          trap 'docker logs adb-smoke; docker rm -f adb-smoke >/dev/null' EXIT
-          timeout 15s bash -c 'until docker exec adb-smoke bash -c "true </dev/tcp/127.0.0.1/5037" 2>/dev/null; do sleep 1; done'
-          docker exec adb-smoke adb -H 127.0.0.1 -P 5037 devices | grep -Fx 'List of devices attached'
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$tag")" = "$PLATFORM"
+          bash "$IMAGE_CONTEXT/smoke-test.sh" "$tag"
       - name: Log in to GHCR
         if: inputs.publish
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
