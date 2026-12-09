@@ -1,6 +1,6 @@
 # Docker images
 
-Small container images for my homelab.
+Container images built and tested by a shared workflow.
 
 ## ADB
 
