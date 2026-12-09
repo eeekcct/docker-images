@@ -1,6 +1,6 @@
 # Docker images
 
-Container images built and tested by a shared workflow.
+Container images built by a shared workflow.
 
 ## ADB
 
@@ -19,12 +19,10 @@ directory.
 
 ## Adding an image
 
-1. Create a top-level directory named after the GHCR image. Put its Dockerfile
-   and a `smoke-test.sh` script in that directory. The script receives the
-   locally built image tag as its first argument.
+1. Put the Dockerfile in a top-level directory named after the GHCR image.
 2. Add one entry to the matrix in [the shared build workflow](.github/workflows/_build-images.yml).
    Use the directory name for `image` and choose the target `platform` and
    matching GitHub-hosted `runner`.
 
-Pull requests build and test every registered image. A push to `main` builds
-and tests them again and publishes each tested image to GHCR.
+Pull requests build every registered image. A push to `main` builds and
+publishes them to GHCR.
