@@ -1,0 +1,92 @@
+name: Build and publish one container image
+
+on:
+  workflow_call:
+    inputs:
+      image:
+        type: string
+        required: true
+      smoke_test:
+        type: string
+        default: ''
+      publish:
+        type: boolean
+        default: false
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/${{ inputs.image }}
+
+jobs:
+  build:
+    name: Build linux/${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    outputs:
+      amd64_digest: ${{ steps.push.outputs.amd64_digest }}
+      arm64_digest: ${{ steps.push.outputs.arm64_digest }}
+    env:
+      ARCH: ${{ matrix.arch }}
+      IMAGE_CONTEXT: ${{ inputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build image
+        run: docker build --platform "linux/$ARCH" --tag "$IMAGE:sha-$GITHUB_SHA-$ARCH" "$IMAGE_CONTEXT"
+      - name: Smoke-test image
+        if: inputs.smoke_test
+        env:
+          SMOKE_TEST: ${{ inputs.smoke_test }}
+        run: bash -- "$SMOKE_TEST" "$IMAGE:sha-$GITHUB_SHA-$ARCH"
+      - name: Log in to GHCR
+        if: inputs.publish
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Push architecture image
+        id: push
+        if: inputs.publish
+        shell: bash
+        run: |
+          tag="$IMAGE:sha-$GITHUB_SHA-$ARCH"
+          docker push "$tag"
+          digest="$(docker buildx imagetools inspect "$tag" --format '{{.Manifest.Digest}}')"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          printf '%s_digest=%s\n' "$ARCH" "$digest" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Publish multi-platform image
+    if: inputs.publish
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Publish image index
+        env:
+          AMD64_DIGEST: ${{ needs.build.outputs.amd64_digest }}
+          ARM64_DIGEST: ${{ needs.build.outputs.arm64_digest }}
+        shell: bash
+        run: |
+          [[ "$AMD64_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          [[ "$ARM64_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker buildx imagetools create \
+            --tag "$IMAGE:sha-$GITHUB_SHA" \
+            --tag "$IMAGE:latest" \
+            "$IMAGE@$AMD64_DIGEST" \
+            "$IMAGE@$ARM64_DIGEST"

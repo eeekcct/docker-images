@@ -1,0 +1,27 @@
+name: Container images
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/_build-images.yml
+
+  publish:
+    if: github.repository == 'eeekcct/docker-images' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: publish-images
+      queue: max
+    uses: ./.github/workflows/_build-images.yml
+    with:
+      publish: true
