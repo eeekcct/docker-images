@@ -17,6 +17,10 @@ Enable USB debugging and approve the key on the Android device. To reuse that
 approval across Pod replacements, persist the server's `/root/.android`
 directory.
 
+## speech.cpp
+
+`ghcr.io/eeekcct/speech-cpp` packages the CPU CLI and HTTP server for Linux AMD64 and ARM64. Model files are not included. Mount a compatible GGUF read-only and supply its path to `speech serve`. Keep the unauthenticated HTTP service on a trusted network.
+
 ## Adding an image
 
 1. Put the Dockerfile in a top-level directory named after the GHCR image.
