@@ -9,41 +9,14 @@ on:
 
 jobs:
   build:
-    name: ${{ matrix.image }} (${{ matrix.platform }})
+    name: ${{ matrix.image }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - image: adb
-            platform: linux/arm64
-            runner: ubuntu-24.04-arm
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 10
-    env:
-      IMAGE: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
-      IMAGE_CONTEXT: ${{ matrix.image }}
-      PLATFORM: ${{ matrix.platform }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Build image
-        run: docker build --platform "$PLATFORM" --tag "$IMAGE:sha-$GITHUB_SHA" "$IMAGE_CONTEXT"
-      - name: Smoke-test image
-        if: matrix.smoke_test
-        env:
-          SMOKE_TEST: ${{ matrix.smoke_test }}
-        run: bash -- "$SMOKE_TEST" "$IMAGE:sha-$GITHUB_SHA"
-      - name: Log in to GHCR
-        if: inputs.publish
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-      - name: Publish image
-        if: inputs.publish
-        run: |
-          docker push "$IMAGE:sha-$GITHUB_SHA"
-          docker tag "$IMAGE:sha-$GITHUB_SHA" "$IMAGE:latest"
-          docker push "$IMAGE:latest"
+    uses: ./.github/workflows/_build-image.yml
+    with:
+      image: ${{ matrix.image }}
+      smoke_test: ${{ matrix.smoke_test || '' }}
+      publish: ${{ inputs.publish }}
