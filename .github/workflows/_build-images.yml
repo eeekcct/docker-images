@@ -29,6 +29,11 @@ jobs:
           persist-credentials: false
       - name: Build image
         run: docker build --platform "$PLATFORM" --tag "$IMAGE:sha-$GITHUB_SHA" "$IMAGE_CONTEXT"
+      - name: Smoke-test image
+        if: matrix.smoke_test
+        env:
+          SMOKE_TEST: ${{ matrix.smoke_test }}
+        run: bash -- "$SMOKE_TEST" "$IMAGE:sha-$GITHUB_SHA"
       - name: Log in to GHCR
         if: inputs.publish
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0

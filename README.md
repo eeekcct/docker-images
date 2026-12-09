@@ -23,6 +23,9 @@ directory.
 2. Add one entry to the matrix in [the shared build workflow](.github/workflows/_build-images.yml).
    Use the directory name for `image` and choose the target `platform` and
    matching GitHub-hosted `runner`.
+3. To enable a smoke test, set `smoke_test` to a shell script path relative to
+   the repository root, for example `example/smoke-test.sh`. The script takes
+   the built image tag as its first argument. It must pass before publishing.
 
 Pull requests build every registered image. A push to `main` builds and
 publishes them to GHCR.
